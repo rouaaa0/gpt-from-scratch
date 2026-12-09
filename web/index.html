@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShakespeareGPT — a tiny GPT built from scratch</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel-2: #1c232c; --line: #30363d;
+    --fg: #e6edf3; --muted: #8b949e; --teal: #2dd4bf; --teal-dim: #115e59; --pink: #f0abfc;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+
+  .app { display: grid; grid-template-columns: 1fr 300px; height: 100vh; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; } aside { display: none; } aside.open { display: block; position: fixed; inset: 0 0 0 auto; width: min(320px, 90vw); z-index: 5; } }
+
+  /* ---------- main column ---------- */
+  main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font: 600 18px/1.2 var(--serif); margin: 0; letter-spacing: .2px; }
+  header h1 span { color: var(--teal); }
+  .chip { font: 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  .icon-btn { background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+  .icon-btn:hover { border-color: var(--teal); }
+  #settingsToggle { display: none; }
+  @media (max-width: 860px) { #settingsToggle { display: inline-block; } .chip.hide-sm { display: none; } }
+
+  #stage { flex: 1; overflow-y: auto; padding: 28px 24px 12px; scroll-behavior: smooth; }
+  .scene { max-width: 760px; margin: 0 auto; }
+
+  .empty { text-align: center; color: var(--muted); padding: 6vh 0 0; }
+  .empty h2 { font: 400 30px/1.25 var(--serif); color: var(--fg); margin: 0 0 10px; }
+  .empty p { max-width: 520px; margin: 0 auto 22px; }
+  .starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; text-align: left; }
+  .starter { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; color: var(--fg); font: inherit; text-align: left; }
+  .starter:hover { border-color: var(--teal); }
+  .starter b { display: block; font: 600 11px var(--mono); color: var(--teal); letter-spacing: .5px; margin-bottom: 4px; }
+  .starter span { font-family: var(--serif); }
+
+  .speech { display: flex; margin: 0 0 18px; }
+  .speech .bubble { max-width: 82%; border-radius: 14px; padding: 10px 16px 12px; border: 1px solid var(--line); background: var(--panel); }
+  .speech.you { justify-content: flex-end; }
+  .speech.you .bubble { background: var(--teal-dim); border-color: #14796f; }
+  .speaker { font: 600 11px var(--mono); letter-spacing: .6px; color: var(--teal); margin-bottom: 3px; }
+  .speech.you .speaker { color: #99f6e4; text-align: right; }
+  .line { font: 17px/1.55 var(--serif); white-space: pre-wrap; word-wrap: break-word; }
+  .cursor::after { content: "▍"; color: var(--teal); animation: blink 1s steps(1) infinite; margin-left: 1px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .note { text-align: center; color: var(--muted); font-size: 13px; margin: 6px 0 18px; }
+  .error { color: var(--pink); }
+
+  /* ---------- composer ---------- */
+  .composer { border-top: 1px solid var(--line); padding: 14px 24px 18px; }
+  .composer .inner { max-width: 760px; margin: 0 auto; }
+  .as-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .as-row label { font-size: 12px; color: var(--muted); }
+  #speakerInput { background: var(--panel); border: 1px solid var(--line); color: var(--teal); font: 600 12px var(--mono); letter-spacing: .6px; border-radius: 6px; padding: 5px 8px; width: 170px; text-transform: uppercase; }
+  .name-chip { background: none; border: 1px dashed var(--line); color: var(--muted); border-radius: 6px; padding: 4px 8px; font: 11px var(--mono); cursor: pointer; }
+  .name-chip:hover { color: var(--teal); border-color: var(--teal); }
+  .input-row { display: flex; gap: 8px; align-items: flex-end; }
+  #msg { flex: 1; resize: none; background: var(--panel); border: 1px solid var(--line); color: var(--fg); border-radius: 12px; padding: 11px 14px; font: 16px/1.45 var(--serif); max-height: 160px; min-height: 46px; }
+  #msg:focus, #speakerInput:focus { outline: none; border-color: var(--teal); }
+  .btn { border: 0; border-radius: 12px; padding: 0 18px; height: 46px; font: 600 14px inherit; cursor: pointer; font-family: inherit; }
+  .btn.primary { background: var(--teal); color: #042f2e; }
+  .btn.primary:disabled { opacity: .4; cursor: default; }
+  .btn.ghost { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
+  .btn.ghost:hover { border-color: var(--teal); }
+  .btn.stop { background: var(--pink); color: #3b0764; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* ---------- sidebar ---------- */
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 20px; overflow-y: auto; }
+  .aside-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  #closeSettings { display: none; padding: 2px 8px; margin-top: -4px; }
+  @media (max-width: 860px) { #closeSettings { display: inline-block; } aside.open { box-shadow: -12px 0 40px rgba(0,0,0,.6); } }
+  aside h3 { font: 600 12px var(--mono); letter-spacing: .8px; color: var(--muted); text-transform: uppercase; margin: 0 0 14px; }
+  .setting { margin-bottom: 22px; }
+  .setting .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .setting .val { font: 13px var(--mono); color: var(--teal); }
+  .setting .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .setting p { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  input[type=range] { width: 100%; accent-color: var(--teal); }
+  .sees { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.45 var(--mono); color: var(--fg); white-space: pre-wrap; word-break: break-all; min-height: 60px; }
+  .sees .faded { color: #484f58; }
+  .about { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+  .about a { color: var(--teal); }
+  .about b { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <header>
+      <h1>Shakespeare<span>GPT</span></h1>
+      <span class="chip hide-sm" id="modelChip">tiny GPT · built from scratch</span>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="newScene" title="Clear the conversation">New scene</button>
+      <button class="icon-btn" id="settingsToggle">Settings</button>
+    </header>
+
+    <div id="stage"><div class="scene" id="scene"></div></div>
+
+    <div class="composer">
+      <div class="inner">
+        <div class="as-row">
+          <label for="speakerInput">You speak as</label>
+          <input id="speakerInput" value="ROMEO" maxlength="24" autocomplete="off" spellcheck="false">
+          <button class="name-chip" data-name="ROMEO">ROMEO</button>
+          <button class="name-chip" data-name="JULIET">JULIET</button>
+          <button class="name-chip" data-name="KING RICHARD III">KING RICHARD III</button>
+          <button class="name-chip" data-name="LADY ANNE">LADY ANNE</button>
+        </div>
+        <div class="input-row">
+          <textarea id="msg" rows="1" placeholder="Speak your line…" maxlength="400"></textarea>
+          <button class="btn primary" id="send" disabled>Speak</button>
+          <button class="btn ghost" id="continue" title="Let the model write the next speech by itself">Continue ▸</button>
+        </div>
+        <div class="hint">Enter to speak · Shift+Enter for a new line · The model answers as a character it chooses.</div>
+      </div>
+    </div>
+  </main>
+
+  <aside id="sidebar">
+    <div class="aside-top"><h3>Settings</h3><button class="icon-btn" id="closeSettings" aria-label="Close settings">✕</button></div>
+    <div class="setting">
+      <div class="top"><span>Temperature</span><span class="val" id="tempVal">0.8</span></div>
+      <input type="range" id="temp" min="0.1" max="2" step="0.1" value="0.8">
+      <div class="ends"><span>safe, repetitive</span><span>wild, made-up words</span></div>
+      <p>softmax(z / T): divides the scores before turning them into probabilities.</p>
+    </div>
+    <div class="setting">
+      <div class="top"><span>Max reply length</span><span class="val" id="lenVal">300</span></div>
+      <input type="range" id="len" min="40" max="800" step="20" value="300">
+      <div class="ends"><span>short</span><span>long</span></div>
+      <p>Characters. The reply also stops when the speech ends.</p>
+    </div>
+    <div class="setting">
+      <div class="top"><span>Top-k</span><span class="val" id="topkVal">off</span></div>
+      <input type="range" id="topk" min="0" max="65" step="1" value="0">
+      <div class="ends"><span>off</span><span>65</span></div>
+      <p>Only sample from the k most likely next characters.</p>
+    </div>
+
+    <h3>What the model sees</h3>
+    <div class="setting">
+      <div class="sees" id="sees"><span class="faded">(nothing yet)</span></div>
+      <p id="seesNote">Its memory is only the last 128 characters. Everything older is forgotten.</p>
+    </div>
+
+    <div class="about">
+      <p><b>How it works.</b> This is a character-level GPT trained on Shakespeare's plays. It doesn't understand questions; it continues a play script, one character at a time, by predicting the next one.</p>
+      <p id="stats"></p>
+    </div>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const scene = $("scene"), stage = $("stage"), msg = $("msg"), sendBtn = $("send"), contBtn = $("continue");
+let history = [];          // [{speaker, text, you}]
+let blockSize = 128;
+let controller = null;     // lets us stop a reply that is still streaming
+
+const STARTERS = [
+  ["ROMEO", "But soft, what light through yonder window breaks?"],
+  ["JULIET", "Good night, good night! Parting is such sweet sorrow."],
+  ["KING RICHARD III", "Now is the winter of our discontent."],
+  ["LADY ANNE", "Villain, thou know'st no law of God nor man."],
+];
+
+// ---------- rendering ----------
+function renderEmpty() {
+  scene.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "empty";
+  box.innerHTML = `<h2>Enter the stage.</h2>
+    <p>Speak a line as any character, and a GPT I trained from scratch on Shakespeare's plays will answer as someone else in the scene.</p>
+    <div class="starters"></div>`;
+  const grid = box.querySelector(".starters");
+  for (const [who, line] of STARTERS) {
+    const b = document.createElement("button");
+    b.className = "starter";
+    const name = document.createElement("b"); name.textContent = who;
+    const text = document.createElement("span"); text.textContent = line;
+    b.append(name, text);
+    b.onclick = () => { $("speakerInput").value = who; msg.value = line; send(); };
+    grid.append(b);
+  }
+  scene.append(box);
+}
+
+function addSpeech(speaker, text, you) {
+  scene.querySelector(".empty")?.remove();
+  const row = document.createElement("div");
+  row.className = "speech" + (you ? " you" : "");
+  const bubble = document.createElement("div"); bubble.className = "bubble";
+  const name = document.createElement("div"); name.className = "speaker"; name.textContent = speaker;
+  const line = document.createElement("div"); line.className = "line"; line.textContent = text;
+  bubble.append(name, line); row.append(bubble); scene.append(row);
+  scrollDown();
+  return { name, line, row };
+}
+
+function addNote(text, isError) {
+  const n = document.createElement("div");
+  n.className = "note" + (isError ? " error" : "");
+  n.textContent = text;
+  scene.append(n); scrollDown();
+}
+
+function scrollDown() { stage.scrollTop = stage.scrollHeight; }
+
+// The model only sees the last `blockSize` characters of the script — show exactly that.
+function updateSees() {
+  const script = history.map(m => `${m.speaker}:\n${m.text}\n\n`).join("");
+  const el = $("sees");
+  el.innerHTML = "";
+  if (!script) { el.innerHTML = '<span class="faded">(nothing yet)</span>'; return; }
+  const cut = Math.max(0, script.length - blockSize);
+  if (cut > 0) { const f = document.createElement("span"); f.className = "faded"; f.textContent = "…forgotten… "; el.append(f); }
+  el.append(document.createTextNode(script.slice(cut)));
+}
+
+// ---------- talking to the server ----------
+function setBusy(busy) {
+  msg.disabled = busy;
+  contBtn.disabled = busy;
+  sendBtn.disabled = busy ? false : !msg.value.trim();
+  sendBtn.textContent = busy ? "Stop" : "Speak";
+  sendBtn.className = "btn " + (busy ? "stop" : "primary");
+}
+
+async function askModel() {
+  const live = addSpeech("…", "", false);
+  live.line.classList.add("cursor");
+  controller = new AbortController();
+  setBusy(true);
+  let raw = "";
+  try {
+    const res = await fetch("/api/reply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        history: history.map(({ speaker, text }) => ({ speaker, text })),
+        temperature: +$("temp").value, max_tokens: +$("len").value, top_k: +$("topk").value,
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      raw += dec.decode(value, { stream: true });
+      showRaw(live, raw);
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") { live.row.remove(); addNote("Error: " + e.message, true); setBusy(false); return; }
+  }
+  live.line.classList.remove("cursor");
+  const { speaker, text } = splitSpeech(raw);
+  if (!text) { live.row.remove(); addNote("The model stayed silent. Try again or raise the temperature."); }
+  else {
+    live.name.textContent = speaker;   // show the final, trimmed speech
+    live.line.textContent = text;
+    history.push({ speaker, text, you: false });
+  }
+  updateSees();
+  setBusy(false);
+  controller = null;
+  msg.focus();
+}
+
+// The model writes "NAME:\nwhat they say". Split the name from the speech.
+function splitSpeech(raw) {
+  const nl = raw.indexOf("\n");
+  if (nl === -1) return { speaker: "…", text: raw.trim() };
+  const head = raw.slice(0, nl).trim();
+  const body = raw.slice(nl + 1).trim();
+  if (head.endsWith(":")) return { speaker: head.slice(0, -1).trim() || "…", text: body };
+  return { speaker: "…", text: raw.trim() };   // the model didn't follow the format; show everything
+}
+
+function showRaw(live, raw) {
+  const nl = raw.indexOf("\n");
+  if (nl === -1) { live.name.textContent = raw.replace(/:$/, "") || "…"; }
+  else { const s = splitSpeech(raw); live.name.textContent = s.speaker; live.line.textContent = raw.slice(nl + 1); }
+  scrollDown();
+}
+
+function send() {
+  if (controller) { controller.abort(); return; }   // the button is "Stop" while generating
+  const text = msg.value.trim();
+  if (!text) return;
+  const speaker = ($("speakerInput").value.toUpperCase().replace(/[^A-Z ]/g, "").trim()) || "ROMEO";
+  $("speakerInput").value = speaker;
+  history.push({ speaker, text, you: true });
+  addSpeech(speaker, text, true);
+  msg.value = ""; autosize();
+  updateSees();
+  askModel();
+}
+
+// ---------- events ----------
+function autosize() { msg.style.height = "auto"; msg.style.height = Math.min(msg.scrollHeight, 160) + "px"; sendBtn.disabled = !controller && !msg.value.trim(); }
+msg.addEventListener("input", autosize);
+msg.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+sendBtn.onclick = send;
+contBtn.onclick = () => {
+  if (controller) return;
+  if (!history.length) { addNote("Say something first, or pick a starter line."); return; }
+  askModel();
+};
+$("newScene").onclick = () => { controller?.abort(); history = []; updateSees(); renderEmpty(); msg.focus(); };
+$("settingsToggle").onclick = (e) => { e.stopPropagation(); $("sidebar").classList.toggle("open"); };
+$("closeSettings").onclick = () => $("sidebar").classList.remove("open");
+// On small screens, tapping anywhere outside the open panel closes it
+document.addEventListener("click", (e) => {
+  const side = $("sidebar");
+  if (side.classList.contains("open") && !side.contains(e.target)) side.classList.remove("open");
+});
+document.querySelectorAll(".name-chip").forEach(b => b.onclick = () => { $("speakerInput").value = b.dataset.name; msg.focus(); });
+for (const [id, out, fmt] of [["temp", "tempVal", v => (+v).toFixed(1)], ["len", "lenVal", v => v], ["topk", "topkVal", v => +v ? v : "off"]]) {
+  const update = () => $(out).textContent = fmt($(id).value);
+  $(id).addEventListener("input", update); update();
+}
+
+fetch("/api/info").then(r => r.json()).then(info => {
+  blockSize = info.block_size;
+  $("modelChip").textContent = `${(info.params / 1e6).toFixed(1)}M params · built from scratch`;
+  $("seesNote").textContent = `Its memory is only the last ${info.block_size} characters. Everything older is forgotten.`;
+  $("stats").textContent = `${(info.params / 1e6).toFixed(1)}M parameters · ${info.vocab_size}-character vocabulary · running on ${info.device.toUpperCase()}.`;
+}).catch(() => {});
+
+renderEmpty();
+msg.focus();
+</script>
+</body>
+</html>

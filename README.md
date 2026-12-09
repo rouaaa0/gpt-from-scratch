@@ -42,6 +42,21 @@ O, my Lord of Gloucester!
 
 *Last-layer attention on "The king is dead, long liv". It's a triangle because a character can only look back.*
 
+## Talk to it: the web interface
+
+```bash
+python app.py            # needs ckpt.pt from train.py; then open http://127.0.0.1:7860
+```
+
+A chat-style page where you **speak a line as any character** (ROMEO, JULIET, ...) and the GPT
+answers as another character from the plays, typing live one character at a time.
+
+- The model isn't a question-answering assistant. It continues a play script, so the
+  conversation is turned into `NAME:\nline\n\n` blocks and the model writes the next speech.
+- **Continue ▸** lets the model write the next speech on its own.
+- Sliders for **temperature**, reply length and **top-k**.
+- A **"What the model sees"** panel shows the 128-character context window. Anything older is forgotten.
+
 ## Run it yourself
 
 ```bash
@@ -62,6 +77,8 @@ python sample.py --prompt "JULIET:" --temperature 0.8
 | `train.py` | data batches, training loop, LR schedule, evaluation, saves checkpoint |
 | `sample.py` | load the checkpoint and write new text |
 | `visualize.py` | loss-curve and attention-heatmap charts |
+| `app.py` | Flask server: loads the model, streams replies character by character |
+| `web/index.html` | the chat interface (plain HTML/CSS/JS, no build step) |
 
 ## Model config
 
