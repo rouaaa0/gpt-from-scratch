@@ -1,0 +1,53 @@
+device: mps
+characters in dataset: 1,115,394   vocab size: 65
+parameters: 4.77 M
+step     0 | train 4.2591 | val 4.2557 | val perplexity  70.50 |    8.5s
+--- sample @ step 0 ---
+ROMEO:Uoas&3;KdYMj-fEcqkPiQjRe.
+OOuUfZE&ewKy:r$c--kcECOIiHeg abZqu
+pyOrrhMtecAOYrXPIjdng&?ofeOAvrYoJKyLTDL&PaLAHoiimp;zy.PPD:aV PFcWZbTG$zGwPxiY&s
+ZAkFcaNjl-hDNULyiuh,X?wje!hJOf NwiieoEcFZlbustIMl!q!'3cQzAm
+---------------------------
+step   250 | train 2.4870 | val 2.4861 | val perplexity  12.01 |   97.7s
+step   500 | train 2.1674 | val 2.1846 | val perplexity   8.89 |  195.9s
+step   750 | train 1.9006 | val 1.9895 | val perplexity   7.31 |  295.8s
+step  1000 | train 1.7155 | val 1.8617 | val perplexity   6.43 |  393.7s
+--- sample @ step 1000 ---
+ROMEO:
+I the have and my love you, you thou moth
+So conses 'twere noble the pose son by will breath shall
+And the grace to here; be these he spate of that her.
+
+NUKE VINCENCES:
+Cand then me conseroply, what
+---------------------------
+step  1250 | train 1.6171 | val 1.7676 | val perplexity   5.86 |  478.6s
+step  1500 | train 1.5396 | val 1.7078 | val perplexity   5.52 |  559.9s
+step  1750 | train 1.4866 | val 1.6729 | val perplexity   5.33 |  645.3s
+step  2000 | train 1.4554 | val 1.6301 | val perplexity   5.10 |  739.8s
+step  2250 | train 1.4188 | val 1.6117 | val perplexity   5.01 |  836.7s
+step  2500 | train 1.3796 | val 1.5934 | val perplexity   4.92 |  882.8s
+step  2750 | train 1.3665 | val 1.5778 | val perplexity   4.84 |  924.2s
+step  3000 | train 1.3387 | val 1.5455 | val perplexity   4.69 |  965.0s
+step  3250 | train 1.3338 | val 1.5527 | val perplexity   4.72 | 1005.4s
+step  3500 | train 1.3264 | val 1.5427 | val perplexity   4.68 | 1051.5s
+step  3750 | train 1.3177 | val 1.5340 | val perplexity   4.64 | 1105.1s
+step  4000 | train 1.3062 | val 1.5507 | val perplexity   4.71 | 1156.2s
+--- sample @ step 4000 ---
+ROMEO:
+O, then, sir, and we may be suffer right.
+
+DUKE OF AUMERLE:
+O, my Lord of Gloucester!
+
+Clown:
+Well.
+
+Clown:
+Well, good her he dies.
+
+SICINIUS:
+Let me not down my husband: this not love
+To see the poo
+---------------------------
+done in 1158s — saved ckpt.pt and results.json

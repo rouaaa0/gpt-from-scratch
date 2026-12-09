@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+ckpt.pt
+.DS_Store
+data/input.txt
