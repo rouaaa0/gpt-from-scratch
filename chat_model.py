@@ -1,15 +1,18 @@
 """
-chat_model.py — a real, pretrained chat model (Qwen2.5-0.5B-Instruct) for MiniGPT.
+chat_model.py — a real, pretrained chat model (Qwen2.5-3B-Instruct) for MiniGPT.
 
-How it differs from a model trained on a laptop
------------------------------------------------
-Qwen2.5-0.5B-Instruct is a decoder-only Transformer (the GPT architecture) that was:
+How it works
+------------
+Qwen2.5-3B-Instruct is a decoder-only Transformer (the GPT architecture) that was:
   1. pre-trained on trillions of tokens of web text, books and code, then
   2. instruction-tuned (fine-tuned on question -> answer conversations).
 Step 2 is what turns "continue this text" into "answer the user".
 
-It is free and open-source (Apache 2.0), about 1 GB, and runs locally on the Mac.
-Its knowledge stops in 2024 and, being small, it can state wrong facts confidently.
+It is free and open-source, about 6 GB, and runs locally on the Mac (needs ~8 GB of RAM).
+Its knowledge stops in 2024 and it can still state wrong facts confidently.
+
+To use the smaller, faster 0.5B model instead (~1 GB, less accurate):
+    MINIGPT_MODEL=Qwen/Qwen2.5-0.5B-Instruct python app.py
 """
 
 import os
@@ -21,7 +24,10 @@ import torch
 from transformers import (AutoModelForCausalLM, AutoTokenizer, StoppingCriteria,
                           StoppingCriteriaList, TextIteratorStreamer)
 
-MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct"
+MODEL_ID = os.environ.get("MINIGPT_MODEL", "Qwen/Qwen2.5-3B-Instruct")
+
+# Parameter counts, so /api/info can answer before the model has finished loading
+KNOWN_SIZES = {"Qwen/Qwen2.5-0.5B-Instruct": 494_032_768, "Qwen/Qwen2.5-3B-Instruct": 3_085_938_688}
 SYSTEM_PROMPT = (
     "You are MiniGPT, a small assistant running locally on the user's laptop. "
     "Answer clearly and concisely. Use Markdown lists or code blocks when they help. "
@@ -51,7 +57,7 @@ class PretrainedChat:
         return self.model is not None
 
     def load(self):
-        """Load once (about 5 seconds). Uses the local copy if it was already downloaded."""
+        """Load once (a few seconds). Uses the local copy if it was already downloaded."""
         with self._load_lock:
             if self.loaded:
                 return
@@ -59,14 +65,16 @@ class PretrainedChat:
             try:
                 tok = AutoTokenizer.from_pretrained(MODEL_ID, local_files_only=True)
                 model = AutoModelForCausalLM.from_pretrained(MODEL_ID, dtype=dtype, local_files_only=True)
-            except OSError:   # not downloaded yet -> fetch it from Hugging Face (~1 GB)
+            except OSError:   # not downloaded yet -> fetch it from Hugging Face
                 tok = AutoTokenizer.from_pretrained(MODEL_ID)
                 model = AutoModelForCausalLM.from_pretrained(MODEL_ID, dtype=dtype)
             self.tok = tok
             self.model = model.to(self.device).eval()
 
     def num_params(self) -> int:
-        return 494_032_768   # Qwen2.5-0.5B, so /api/info can answer before the model is loaded
+        if self.loaded:
+            return sum(p.numel() for p in self.model.parameters())
+        return KNOWN_SIZES.get(MODEL_ID, 0)
 
     def stream(self, messages, max_new_tokens: int, temperature: float, top_k: int):
         """Yield the reply piece by piece while the model writes it."""

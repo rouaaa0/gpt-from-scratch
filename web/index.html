@@ -240,10 +240,10 @@ const I = {
 // ---------------- the model (size filled in from /api/info) ----------------
 const MODELS = {
   chat: {
-    name: "MiniGPT", size: "0.5B",
-    desc: "Open-source Qwen2.5-0.5B chat model, running on this Mac.",
+    name: "MiniGPT", size: "3B",
+    desc: "Open-source Qwen2.5-3B chat model, running on this Mac.",
     welcome: "What can I help with?", placeholder: "Ask anything",
-    note: "MiniGPT is a small model. Its knowledge stops in 2024 and it can get facts wrong.",
+    note: "MiniGPT runs on your Mac. Its knowledge stops in 2024 and it can get facts wrong.",
     suggestions: ["Explain attention in transformers simply", "Write a Python function to reverse a string", "Give me 3 tips to learn machine learning", "What is overfitting?"],
   },
 };
@@ -560,7 +560,8 @@ for (const [id, out, fmt] of [["temp", "tempVal", v => (+v).toFixed(1)], ["len",
 }
 
 fetch("/api/info").then(r => r.json()).then(info => {
-  if (info.params) MODELS.chat.size = (info.params / 1e9).toFixed(1) + "B";
+  if (info.params) MODELS.chat.size = (info.params / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  if (info.model) MODELS.chat.desc = `Open-source ${info.model.split("/").pop().replace("-Instruct", "")} chat model, running on this Mac.`;
   renderPicker();
 }).catch(() => {});
 

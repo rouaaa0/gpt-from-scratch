@@ -1,9 +1,9 @@
 """
 app.py — MiniGPT, a ChatGPT-style chat that runs entirely on this computer.
 
-The model is Qwen2.5-0.5B-Instruct (see chat_model.py): a free, open-source
-chat model with the same decoder-only Transformer architecture as the GPT in
-model.py, but pre-trained on trillions of tokens and fine-tuned to answer questions.
+The model is Qwen2.5-3B-Instruct (see chat_model.py): a free, open-source
+GPT-style (decoder-only Transformer) chat model, pre-trained on trillions of
+tokens and fine-tuned to answer questions.
 
 Run:
     python app.py
@@ -15,12 +15,12 @@ import threading
 import torch
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-from chat_model import PretrainedChat
+from chat_model import MODEL_ID, PretrainedChat
 
 device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 lock = threading.Lock()   # one reply at a time (the model shares the GPU)
 
-# Load the model in the background so the page opens right away (takes ~5 seconds)
+# Load the model in the background so the page opens right away
 pretrained = PretrainedChat(device)
 threading.Thread(target=pretrained.load, daemon=True).start()
 
@@ -34,7 +34,7 @@ def index():
 
 @app.get("/api/info")
 def info():
-    return jsonify(name="MiniGPT", params=pretrained.num_params(), device=device, loaded=pretrained.loaded)
+    return jsonify(name="MiniGPT", model=MODEL_ID, params=pretrained.num_params(), device=device, loaded=pretrained.loaded)
 
 
 @app.post("/api/chat")
@@ -59,7 +59,7 @@ def chat():
 
 
 if __name__ == "__main__":
-    print(f"MiniGPT (Qwen2.5-0.5B) is loading on {device}...")
+    print(f"MiniGPT ({MODEL_ID}) is loading on {device}...")
     print("open http://127.0.0.1:7860")
     # 127.0.0.1 = only reachable from this computer
     app.run(host="127.0.0.1", port=7860, threaded=True)
