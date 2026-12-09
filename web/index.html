@@ -342,7 +342,9 @@ async function reply(chat) {
       scrollDown();
     }
   } catch (e) {
-    if (e.name !== "AbortError") error = e.message === "Failed to fetch" ? "Can't reach the server. Is python app.py still running?" : e.message;
+    if (e.name !== "AbortError") error = location.protocol === "file:"
+      ? "This page was opened as a file, so it can't reach the model. Run python app.py and open http://127.0.0.1:7860 instead."
+      : e.message === "Failed to fetch" ? "Can't reach the server. Is python app.py still running?" : e.message;
   }
   controller = null;
   updateSendBtn();
