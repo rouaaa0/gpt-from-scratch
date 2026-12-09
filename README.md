@@ -42,24 +42,23 @@ O, my Lord of Gloucester!
 
 *Last-layer attention on "The king is dead, long liv". It's a triangle because a character can only look back.*
 
-## Chat with it: MiniGPT
+## MiniGPT: a ChatGPT-style app that runs on your laptop
 
 ```bash
-python app.py            # needs ckpt.pt from train.py; then open http://127.0.0.1:7860
+python app.py            # then open http://127.0.0.1:7860
 ```
 
-A chat interface for the model: a sidebar with saved chats, new chat, search, delete, live
-streaming replies, stop, copy and regenerate, plus temperature, length and top-k settings.
+A chat interface with saved chats, search, streaming replies, stop, copy, regenerate,
+formatted answers (lists, code blocks) and response settings.
 
-**How a play-script model becomes a chat:** the model has only ever seen Shakespeare scripts
-(`NAME:\nspeech\n\n`). So the conversation is disguised as a script: your messages are
-spoken by ROMEO, and the prompt ends with `JULIET:\n`, which leaves the model only one move:
-write Juliet's next speech, i.e. the reply. Generation stops at the first blank line. The names
-stay hidden, so it looks like a normal chat.
+The tiny Shakespeare model above can imitate a style but can't answer questions, so the app
+uses **Qwen2.5-0.5B-Instruct** (open-source, Apache 2.0, ~1 GB, downloaded automatically the
+first time). It's the same decoder-only Transformer architecture, about 100x bigger, and
+pre-trained on trillions of tokens, then **instruction-tuned** to follow questions. That last
+step is the difference between "continue this text" and "answer the user".
 
-**Honest limits:** the replies sound like Shakespeare but don't really answer, because a
-4.8M-parameter model trained on 1 MB of plays learns style, not meaning. It also only remembers
-the last 128 characters of the conversation.
+**Limits:** it's still a small model. Its knowledge stops in 2024, and it can state wrong facts
+confidently.
 
 ## Run it yourself
 
@@ -81,8 +80,9 @@ python sample.py --prompt "JULIET:" --temperature 0.8
 | `train.py` | data batches, training loop, LR schedule, evaluation, saves checkpoint |
 | `sample.py` | load the checkpoint and write new text |
 | `visualize.py` | loss-curve and attention-heatmap charts |
-| `app.py` | Flask server: turns the chat into a play script, streams the reply character by character |
-| `web/index.html` | MiniGPT chat interface (plain HTML/CSS/JS, chats saved in the browser) |
+| `app.py` | Flask server for MiniGPT: streams the model's reply to the browser |
+| `chat_model.py` | loads Qwen2.5-0.5B-Instruct and streams its answers |
+| `web/index.html` | MiniGPT chat page (plain HTML/CSS/JS, chats saved in the browser) |
 
 ## Model config
 
