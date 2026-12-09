@@ -42,20 +42,24 @@ O, my Lord of Gloucester!
 
 *Last-layer attention on "The king is dead, long liv". It's a triangle because a character can only look back.*
 
-## Talk to it: the web interface
+## Chat with it: MiniGPT
 
 ```bash
 python app.py            # needs ckpt.pt from train.py; then open http://127.0.0.1:7860
 ```
 
-A chat-style page where you **speak a line as any character** (ROMEO, JULIET, ...) and the GPT
-answers as another character from the plays, typing live one character at a time.
+A chat interface for the model: a sidebar with saved chats, new chat, search, delete, live
+streaming replies, stop, copy and regenerate, plus temperature, length and top-k settings.
 
-- The model isn't a question-answering assistant. It continues a play script, so the
-  conversation is turned into `NAME:\nline\n\n` blocks and the model writes the next speech.
-- **Continue ▸** lets the model write the next speech on its own.
-- Sliders for **temperature**, reply length and **top-k**.
-- A **"What the model sees"** panel shows the 128-character context window. Anything older is forgotten.
+**How a play-script model becomes a chat:** the model has only ever seen Shakespeare scripts
+(`NAME:\nspeech\n\n`). So the conversation is disguised as a script: your messages are
+spoken by ROMEO, and the prompt ends with `JULIET:\n`, which leaves the model only one move:
+write Juliet's next speech, i.e. the reply. Generation stops at the first blank line. The names
+stay hidden, so it looks like a normal chat.
+
+**Honest limits:** the replies sound like Shakespeare but don't really answer, because a
+4.8M-parameter model trained on 1 MB of plays learns style, not meaning. It also only remembers
+the last 128 characters of the conversation.
 
 ## Run it yourself
 
@@ -77,8 +81,8 @@ python sample.py --prompt "JULIET:" --temperature 0.8
 | `train.py` | data batches, training loop, LR schedule, evaluation, saves checkpoint |
 | `sample.py` | load the checkpoint and write new text |
 | `visualize.py` | loss-curve and attention-heatmap charts |
-| `app.py` | Flask server: loads the model, streams replies character by character |
-| `web/index.html` | the chat interface (plain HTML/CSS/JS, no build step) |
+| `app.py` | Flask server: turns the chat into a play script, streams the reply character by character |
+| `web/index.html` | MiniGPT chat interface (plain HTML/CSS/JS, chats saved in the browser) |
 
 ## Model config
 

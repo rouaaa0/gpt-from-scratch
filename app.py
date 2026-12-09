@@ -1,24 +1,25 @@
 """
-app.py — a small web interface to talk with the trained GPT.
+app.py — a chat web interface (MiniGPT) for the trained GPT.
 
 Run:
     python app.py
 then open http://127.0.0.1:7860 in your browser.
 
-How the "chat" works
---------------------
-The model is NOT a question-answering assistant. It only knows how to continue a
-Shakespeare play script, which looks like:
+How the chat works under the hood
+---------------------------------
+The model was trained only on Shakespeare play scripts, which look like:
 
     ROMEO:
     But soft, what light through yonder window breaks?
 
     JULIET:
-    ...
+    It is my lady, O, it is my love!
 
-So we turn the conversation into a script: every message becomes "NAME:\\ntext\\n\\n".
-The model then writes the next speech: it picks a character name itself and
-says something. We stop at the first blank line (the end of that speech).
+It has never seen a "user / assistant" conversation. So we disguise the chat as a
+play script: the user's messages are spoken by ROMEO, the model's replies by JULIET.
+We end the script with "JULIET:\\n", so the model's only possible move is to write
+Juliet's next speech, i.e. our reply. We stop at the first blank line (end of the
+speech). The character names stay hidden; the page just shows a normal chat.
 """
 
 import threading
@@ -28,6 +29,9 @@ from flask import Flask, Response, jsonify, request, send_from_directory
 
 from model import GPT
 from tokenizer import CharTokenizer
+
+USER_NAME = "ROMEO"     # who speaks the user's messages in the hidden script
+BOT_NAME = "JULIET"     # who speaks the model's replies
 
 # ---------------------------------------------------------------------------
 # Load the trained model once, when the server starts
@@ -48,26 +52,25 @@ app = Flask(__name__, static_folder="web")
 
 
 def clean(text: str) -> str:
-    """Keep only characters the model knows; it would crash on anything else."""
+    """Keep only characters the model knows; it would crash on anything else.
+    Blank lines inside a message are removed, because a blank line means 'end of speech'."""
     for bad, good in REPLACEMENTS.items():
         text = text.replace(bad, good)
-    return "".join(c for c in text if c in tok.stoi)
+    text = "".join(c for c in text if c in tok.stoi)
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
-def clean_name(name: str) -> str:
-    """Speaker names are written in capitals in the play scripts, e.g. 'ROMEO'."""
-    name = "".join(c for c in name.upper() if c.isalpha() or c == " ").strip()
-    return name or "ROMEO"
-
-
-def build_script(history) -> str:
-    """Turn [{'speaker': 'ROMEO', 'text': 'Hello'}, ...] into a play script."""
+def build_script(messages) -> str:
+    """[{'role': 'user'|'assistant', 'content': '...'}] -> hidden play script ending in 'JULIET:\\n'."""
     parts = []
-    for msg in history[-12:]:   # recent turns only; the model sees just the last 128 chars anyway
-        text = clean(str(msg.get("text", ""))).strip()
+    for m in messages[-12:]:    # recent turns only; the model sees just the last 128 characters anyway
+        text = clean(str(m.get("content", "")))
         if text:
-            parts.append(f"{clean_name(str(msg.get('speaker', '')))}:\n{text}\n\n")
-    return "".join(parts)
+            name = USER_NAME if m.get("role") == "user" else BOT_NAME
+            parts.append(f"{name}:\n{text}\n\n")
+    if not parts:
+        return ""
+    return "".join(parts) + f"{BOT_NAME}:\n"
 
 
 @torch.no_grad()
@@ -80,9 +83,9 @@ def stream_reply(script: str, max_new_tokens: int, temperature: float, top_k: in
     idx = torch.tensor([tok.encode(script)], dtype=torch.long, device=device)
     out = ""
     for _ in range(max_new_tokens):
-        idx_cond = idx[:, -model.block_size:]               # the model's memory: last 128 chars
+        idx_cond = idx[:, -model.block_size:]          # the model's memory: last 128 characters
         logits, _ = model(idx_cond)
-        logits = logits[:, -1, :] / temperature
+        logits = logits[:, -1, :] / temperature        # temperature: softmax(z / T)
         if top_k:
             v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
             logits[logits < v[:, [-1]]] = float("-inf")
@@ -90,12 +93,10 @@ def stream_reply(script: str, max_new_tokens: int, temperature: float, top_k: in
         idx_next = torch.multinomial(probs, num_samples=1)
         idx = torch.cat((idx, idx_next), dim=1)
         ch = tok.itos[idx_next.item()]
-        out += ch
-        # Skip blank lines at the very start, stop at the first blank line after the speech
-        if out.strip() == "":
-            out = ""
+        if not out and ch.isspace():                   # ignore leading whitespace
             continue
-        if out.endswith("\n\n"):
+        out += ch
+        if out.endswith("\n\n"):                       # blank line = the speech is over
             break
         yield ch
 
@@ -111,11 +112,11 @@ def info():
                    vocab_size=tok.vocab_size, device=device)
 
 
-@app.post("/api/reply")
-def reply():
+@app.post("/api/chat")
+def chat():
     data = request.get_json(force=True, silent=True) or {}
-    history = data.get("history", [])
-    if not isinstance(history, list) or not history:
+    messages = data.get("messages", [])
+    if not isinstance(messages, list) or not messages:
         return jsonify(error="send at least one message"), 400
     try:
         temperature = min(max(float(data.get("temperature", 0.8)), 0.1), 2.0)
@@ -124,9 +125,9 @@ def reply():
     except (TypeError, ValueError):
         return jsonify(error="bad settings"), 400
 
-    script = build_script(history)
+    script = build_script(messages)
     if not script:
-        return jsonify(error="message is empty after removing unsupported characters"), 400
+        return jsonify(error="MiniGPT only knows English letters and basic punctuation. Try another message."), 400
 
     def generate():
         with lock:
