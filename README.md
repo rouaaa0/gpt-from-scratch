@@ -5,9 +5,18 @@ costs, and nothing you type leaves your computer.
 
 **Try it online: https://rouaaa0.github.io/gpt-from-scratch/**
 
-The online version runs a small model (Qwen2.5-0.5B) inside your browser with WebGPU. Your first
-message downloads it once (about 300 MB); after that it loads from the browser's cache. It works
-best in a recent Chrome, Edge or Safari on a laptop or desktop.
+![MiniGPT answering with a Python code block](assets/chat.png)
+
+<p align="center">
+  <img src="assets/mobile.png" width="260" alt="MiniGPT on a phone, answering with a numbered list">
+  &nbsp;&nbsp;
+  <img src="assets/home.png" width="520" alt="MiniGPT start screen with suggested questions">
+</p>
+
+The online version runs a small model (Qwen2.5-0.5B) inside your browser with WebGPU, so there
+is no server and no cost. The first reply takes about a minute while the model is fetched and
+cached by the browser; after that it starts in seconds. Works best in a recent Chrome, Edge or
+Safari on a laptop or desktop.
 
 ## Run it on your computer (bigger, smarter model)
 
@@ -25,6 +34,22 @@ Lower on memory? Use the small model instead (about 1 GB, faster, less accurate)
 ```bash
 MINIGPT_MODEL=Qwen/Qwen2.5-0.5B-Instruct python app.py
 ```
+
+## Speed
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/speed-dark.png">
+  <img src="assets/speed-light.png" alt="Bar chart of tokens per second: online with WebGPU 29.9, on the Mac with the 3B model 10.8, online without WebGPU 2.3">
+</picture>
+
+| How it runs | Model | Tokens per second |
+|---|---|---|
+| Online, browser with WebGPU | Qwen2.5-0.5B (WebLLM) | 29.9 |
+| On your Mac, `python app.py` | Qwen2.5-3B (PyTorch, MPS) | 10.8 |
+| Online, browser without WebGPU | Qwen2.5-0.5B (Transformers.js, CPU) | 2.3 |
+
+The online version is faster because its model is 6 times smaller; the local 3B model gives
+better, more accurate answers. Measured on a MacBook Air M3.
 
 ## Features
 
@@ -62,5 +87,6 @@ facts confidently. Check anything important.
 | `chat_model.py` | loads the model and generates answers |
 | `web/index.html` | the chat interface |
 | `web/worker.js` | runs the model in the browser (online version) |
+| `assets/` | screenshots and the speed chart for this README |
 | `.github/workflows/pages.yml` | publishes the online version to GitHub Pages |
 | `KEY_TERMS.md` | the GPT / Transformer vocabulary behind the project |

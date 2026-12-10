@@ -89,7 +89,9 @@
   .msg.bot .md { overflow-wrap: anywhere; }
   .msg.bot .who { font-size: 12px; color: var(--dim); margin-bottom: 2px; }
   .msg.bot .error { color: var(--danger); }
-  .msg.bot .status { color: var(--muted); font-size: 15px; }
+  .warmup { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .warmup b { width: 120px; height: 3px; border-radius: 2px; background: var(--surface); overflow: hidden; }
+  .warmup i { display: block; height: 100%; width: 0; background: var(--muted); transition: width .3s; }
   .md > :first-child { margin-top: 0; }
   .md > :last-child { margin-bottom: 0; }
   .md p { margin: 0 0 14px; }
@@ -489,7 +491,17 @@ async function reply(chat) {
   updateSendBtn();
   let text = "", error = null;
   const show = (t) => { text = t; body.innerHTML = markdown(text); scrollDown(); };
-  const status = (msg) => { if (!text) { body.innerHTML = ""; const p = document.createElement("p"); p.className = "status"; p.textContent = msg; body.append(p); } };
+  // While the browser model starts up: the thinking dot, then a quiet progress bar
+  const status = (fraction) => {
+    if (text) return;
+    let bar = body.querySelector(".warmup i");
+    if (!bar) {
+      body.innerHTML = '<span class="dot" aria-label="Thinking"></span>' +
+        '<div class="warmup" role="progressbar" aria-label="Getting ready"><span>Getting ready</span><b><i></i></b></div>';
+      bar = body.querySelector(".warmup i");
+    }
+    bar.style.width = Math.round(fraction * 100) + "%";
+  };
   try {
     await engineReady;
     const opts = { messages: chat.messages, temperature: +$("temp").value, max_new_tokens: +$("len").value };
@@ -541,7 +553,6 @@ async function streamFromServer(opts, show, signal) {
 
 function streamFromBrowser(opts, show, status, signal) {
   if (!worker) worker = new Worker("worker.js", { type: "module" });
-  if (!browserReady) status("Downloading MiniGPT to your browser. This happens once and takes a few minutes.");
   const id = ++requestId;
   return new Promise((resolve, reject) => {
     let text = "";
@@ -549,10 +560,10 @@ function streamFromBrowser(opts, show, status, signal) {
       const m = e.data;
       if (m.id !== undefined && m.id !== id) return;   // a message about an older, stopped request
       if (m.type === "progress") {
-        status(`Downloading MiniGPT to your browser (one time only): ${Math.round((m.fraction || 0) * 100)}%`);
+        status(m.fraction || 0);
       } else if (m.type === "ready") {
         browserReady = true;
-        status("Thinking…");
+        if (!text) body.innerHTML = '<span class="dot" aria-label="Thinking"></span>';
       } else if (m.type === "token") {
         text += m.text; show(text);
       } else if (m.type === "done") {
@@ -625,7 +636,7 @@ const engineReady = fetch("/api/info").then(r => {
   $("main").classList.add("browser");
   MODELS.chat.size = "0.5B";
   MODELS.chat.desc = "Open-source Qwen2.5-0.5B chat model, running in your browser.";
-  MODELS.chat.note = "MiniGPT runs in your browser. Your first message downloads the model (about 300 MB) once. It can get facts wrong.";
+  MODELS.chat.note = "MiniGPT runs in your browser and can get facts wrong. The first reply takes a moment.";
   $("whereSub").textContent = "Running in your browser";
 }).finally(renderPicker);
 
