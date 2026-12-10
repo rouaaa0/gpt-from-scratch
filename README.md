@@ -51,6 +51,48 @@ MINIGPT_MODEL=Qwen/Qwen2.5-0.5B-Instruct python app.py
 The online version is faster because its model is 6 times smaller; the local 3B model gives
 better, more accurate answers. Measured on a MacBook Air M3.
 
+## Training MiniGPT
+
+`finetune.py` fine-tunes **Qwen2.5-0.5B-Instruct** on a MacBook Air M3 with **LoRA**: small extra
+matrices are added inside every layer and only those are trained (8.8M of
+503M parameters, 1.75%). It learns from
+2,090 conversations: 2,000 human-written answers from
+[No Robots](https://huggingface.co/datasets/HuggingFaceH4/no_robots), plus 90 about its own identity
+([data/identity.json](data/identity.json)). 262 steps took 32 minutes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/loss-dark.png">
+  <img src="assets/loss-light.png" alt="Loss curves: identity-question loss falls from 3.60 to 0.04; validation loss goes from 2.38 to 2.28">
+</picture>
+
+- **Identity questions it never trained on** (like "Do you have a name?"): loss fell from
+  **3.60 to 0.04**. It learned who it is, not just the exact training sentences.
+- **Validation answers** (No Robots answers it never trained on): **2.38 → 2.28**.
+  General ability stayed the same instead of getting worse, which is the risk when fine-tuning
+  (called *catastrophic forgetting*).
+- The training loss is noisy because each step sees only 8 conversations; the smoothed line shows the trend.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/before-after-dark.png">
+  <img src="assets/before-after-light.png" alt="Answers before and after training. Before: I am Qwen, developed by Alibaba Cloud. After: I'm MiniGPT.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/attention-dark.png">
+  <img src="assets/attention-light.png" alt="Attention heatmap of the trained model reading 'The cat sat on the mat because it was warm and soft.'">
+</picture>
+
+The attention map shows causal self-attention in the trained model: each word can only look at
+words before it, so the map is a triangle. Many words look hardest at the word just before them.
+
+Train it yourself (about 30 minutes, plugged in; it uses about 3 GB of memory):
+
+```bash
+python finetune.py                                        # trains and saves checkpoints/minigpt-0.5b
+python make_graphs.py                                     # redraws the graphs above
+MINIGPT_MODEL=checkpoints/minigpt-0.5b python app.py      # chat with your trained MiniGPT
+```
+
 ## Features
 
 - Streaming replies, written word by word
@@ -87,6 +129,10 @@ facts confidently. Check anything important.
 | `chat_model.py` | loads the model and generates answers |
 | `web/index.html` | the chat interface |
 | `web/worker.js` | runs the model in the browser (online version) |
-| `assets/` | screenshots and the speed chart for this README |
+| `finetune.py` | trains MiniGPT with LoRA (fine-tuning) |
+| `make_graphs.py` | draws the training graphs from the training log |
+| `data/identity.json` | the questions about MiniGPT itself used in training |
+| `results/finetune_log.json` | every loss value and the before/after answers from the training run |
+| `assets/` | screenshots, the speed chart and the training graphs |
 | `.github/workflows/pages.yml` | publishes the online version to GitHub Pages |
 | `KEY_TERMS.md` | the GPT / Transformer vocabulary behind the project |

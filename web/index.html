@@ -628,7 +628,10 @@ const engineReady = fetch("/api/info").then(r => {
   engine = "server";
   if (info.params) MODELS.chat.size = (info.params / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
   const where = info.where || "on this computer";
-  if (info.model) MODELS.chat.desc = `Open-source ${info.model.split("/").pop().replace("-Instruct", "")} chat model, running ${where}.`;
+  const trained = info.model && info.model.startsWith("checkpoints/");   // the model made by finetune.py
+  if (info.model) MODELS.chat.desc = trained
+    ? `MiniGPT-0.5B, fine-tuned in this project (finetune.py), running ${where}.`
+    : `Open-source ${info.model.split("/").pop().replace("-Instruct", "")} chat model, running ${where}.`;
   $("whereSub").textContent = "Running " + where;
 }).catch(() => {
   if (location.protocol === "file:") return;   // can't run anything from a file:// page

@@ -40,6 +40,20 @@
 - **Epoch vs step**: a step is one batch; an epoch is one pass over all the data.
 - **MPS**: Apple Silicon GPU backend in PyTorch (CUDA is the NVIDIA one).
 
+## Fine-tuning (what finetune.py does)
+- **Fine-tuning**: keep training an already-trained model on new, smaller data to change its behavior.
+- **LoRA (Low-Rank Adaptation)**: freeze the model and train small extra matrices (A×B) added to each
+  layer. MiniGPT trained 8.8M of 503M parameters (1.75%), which is why it fits on a laptop.
+- **Loss masking**: only learn from the answer. Question tokens get label `-100`, which cross-entropy ignores.
+- **Validation / held-out set**: data never trained on, used to check the model learned, not memorized.
+- **Catastrophic forgetting**: fine-tuning can erase old skills; a flat validation loss shows it didn't.
+- **Gradient accumulation**: add gradients from several small batches before one optimizer step
+  (1 conversation × 8 passes = a batch of 8 without needing the memory for 8 at once).
+- **Gradient checkpointing**: recompute activations in the backward pass instead of storing them. Less memory, ~30% slower.
+- **bfloat16**: 16-bit numbers with float32's range. Halves memory for the frozen weights.
+- **Merging LoRA**: add the trained A×B into the original weights, giving one normal model file.
+- **Attention sink**: the first token soaks up "spare" attention, so it looks bright in attention maps.
+
 ## Generation
 - **Autoregressive**: generate one token, append it, feed it back in, repeat.
 - **Sampling**: pick randomly according to probabilities (`torch.multinomial`), not always the top choice.

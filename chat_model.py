@@ -27,7 +27,8 @@ from transformers import (AutoModelForCausalLM, AutoTokenizer, StoppingCriteria,
 MODEL_ID = os.environ.get("MINIGPT_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 
 # Parameter counts, so /api/info can answer before the model has finished loading
-KNOWN_SIZES = {"Qwen/Qwen2.5-0.5B-Instruct": 494_032_768, "Qwen/Qwen2.5-3B-Instruct": 3_085_938_688}
+KNOWN_SIZES = {"Qwen/Qwen2.5-0.5B-Instruct": 494_032_768, "Qwen/Qwen2.5-3B-Instruct": 3_085_938_688,
+               "checkpoints/minigpt-0.5b": 494_032_768}   # the model trained by finetune.py
 SYSTEM_PROMPT = (
     "You are MiniGPT, a small assistant running locally on the user's laptop. "
     "Answer clearly and concisely. Use Markdown lists or code blocks when they help. "
