@@ -10,6 +10,7 @@ Run:
 then open http://127.0.0.1:7860 in your browser.
 """
 
+import os
 import threading
 
 import torch
@@ -19,6 +20,8 @@ from chat_model import MODEL_ID, PretrainedChat
 
 device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 lock = threading.Lock()   # one reply at a time (the model shares the GPU)
+# Hugging Face sets SPACE_ID when the app runs on Spaces; used for the "running on ..." label
+WHERE = "on Hugging Face" if os.environ.get("SPACE_ID") else "on this computer"
 
 # Load the model in the background so the page opens right away
 pretrained = PretrainedChat(device)
@@ -34,7 +37,8 @@ def index():
 
 @app.get("/api/info")
 def info():
-    return jsonify(name="MiniGPT", model=MODEL_ID, params=pretrained.num_params(), device=device, loaded=pretrained.loaded)
+    return jsonify(name="MiniGPT", model=MODEL_ID, params=pretrained.num_params(), device=device,
+                   loaded=pretrained.loaded, where=WHERE)
 
 
 @app.post("/api/chat")

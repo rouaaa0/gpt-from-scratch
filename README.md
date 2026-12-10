@@ -1,9 +1,15 @@
 # MiniGPT
 
-A ChatGPT-style chat app that runs entirely on your own laptop. No API key, no internet
-needed after the first download, and nothing leaves your computer.
+A ChatGPT-style chat app that runs entirely on your own device. No API key, no server
+costs, and nothing you type leaves your computer.
 
-## Run it
+**Try it online: https://rouaaa0.github.io/gpt-from-scratch/**
+
+The online version runs a small model (Qwen2.5-0.5B) inside your browser with WebGPU. Your first
+message downloads it once (about 300 MB); after that it loads from the browser's cache. It works
+best in a recent Chrome, Edge or Safari on a laptop or desktop.
+
+## Run it on your computer (bigger, smarter model)
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -38,6 +44,10 @@ MINIGPT_MODEL=Qwen/Qwen2.5-0.5B-Instruct python app.py
   turns), and the reply is generated on a background thread and streamed to the browser.
 - `app.py` is a small Flask server. `web/index.html` is the whole interface: plain HTML, CSS
   and JavaScript, no build step.
+- **Online version:** GitHub Pages only serves static files, so there is no Python server. The
+  page notices this and starts `web/worker.js` instead, which runs the model in the browser with
+  [WebLLM](https://github.com/mlc-ai/web-llm) on the graphics card (WebGPU), in a background
+  thread so the page stays smooth. A GitHub Actions workflow publishes `web/` on every push.
 
 ## Limits
 
@@ -51,4 +61,6 @@ facts confidently. Check anything important.
 | `app.py` | Flask server: serves the page and streams replies |
 | `chat_model.py` | loads the model and generates answers |
 | `web/index.html` | the chat interface |
+| `web/worker.js` | runs the model in the browser (online version) |
+| `.github/workflows/pages.yml` | publishes the online version to GitHub Pages |
 | `KEY_TERMS.md` | the GPT / Transformer vocabulary behind the project |

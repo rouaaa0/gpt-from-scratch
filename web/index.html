@@ -89,6 +89,7 @@
   .msg.bot .md { overflow-wrap: anywhere; }
   .msg.bot .who { font-size: 12px; color: var(--dim); margin-bottom: 2px; }
   .msg.bot .error { color: var(--danger); }
+  .msg.bot .status { color: var(--muted); font-size: 15px; }
   .md > :first-child { margin-top: 0; }
   .md > :last-child { margin-bottom: 0; }
   .md p { margin: 0 0 14px; }
@@ -127,6 +128,7 @@
   .main.empty .welcome { display: block; text-align: center; font-size: 28px; font-weight: 500; letter-spacing: -.3px; margin: 0 16px 26px; line-height: 1.3; }
   .main.empty .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 768px; margin: 14px auto 0; padding: 0 24px; }
   .main.empty .note { visibility: hidden; }
+  .main.empty.browser .note { visibility: visible; }
   .suggestion { border: 1px solid var(--border); border-radius: 999px; padding: 7px 14px; font-size: 14px; color: var(--muted); }
   .suggestion:hover { background: var(--hover); color: var(--text); }
 
@@ -173,7 +175,7 @@
     <div class="side-bottom">
       <div class="profile">
         <div class="avatar">Y</div>
-        <div><div class="name">You</div><div class="sub">Running on this Mac</div></div>
+        <div><div class="name">You</div><div class="sub" id="whereSub">Running locally</div></div>
       </div>
     </div>
   </nav>
@@ -241,9 +243,9 @@ const I = {
 const MODELS = {
   chat: {
     name: "MiniGPT", size: "3B",
-    desc: "Open-source Qwen2.5-3B chat model, running on this Mac.",
+    desc: "Open-source Qwen2.5-3B chat model.",
     welcome: "What can I help with?", placeholder: "Ask anything",
-    note: "MiniGPT runs on your Mac. Its knowledge stops in 2024 and it can get facts wrong.",
+    note: "MiniGPT is a small open-source model. Its knowledge stops in 2024 and it can get facts wrong.",
     suggestions: ["Explain attention in transformers simply", "Write a Python function to reverse a string", "Give me 3 tips to learn machine learning", "What is overfitting?"],
   },
 };
@@ -486,21 +488,13 @@ async function reply(chat) {
   controller = new AbortController();
   updateSendBtn();
   let text = "", error = null;
+  const show = (t) => { text = t; body.innerHTML = markdown(text); scrollDown(); };
+  const status = (msg) => { if (!text) { body.innerHTML = ""; const p = document.createElement("p"); p.className = "status"; p.textContent = msg; body.append(p); } };
   try {
-    const res = await fetch("/api/chat", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chat.messages, temperature: +$("temp").value, max_tokens: +$("len").value }),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "The server returned an error.");
-    const reader = res.body.getReader(), dec = new TextDecoder();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      text += dec.decode(value, { stream: true });
-      body.innerHTML = markdown(text);
-      scrollDown();
-    }
+    await engineReady;
+    const opts = { messages: chat.messages, temperature: +$("temp").value, max_new_tokens: +$("len").value };
+    if (engine === "browser") await streamFromBrowser(opts, show, status, controller.signal);
+    else await streamFromServer(opts, show, controller.signal);
   } catch (e) {
     if (e.name !== "AbortError") error = location.protocol === "file:"
       ? "This page was opened as a file, so it can't reach the model. Run python app.py and open http://127.0.0.1:7860."
@@ -521,6 +515,62 @@ async function reply(chat) {
 }
 
 function stopStreaming() { if (controller) controller.abort(); }
+
+// ---------------- engines: where the model runs ----------------
+// "server": python app.py runs the model (local use). "browser": the model runs in this tab
+// with Transformers.js (the free GitHub Pages version, see worker.js).
+let engine = "server";
+let worker = null, browserReady = false, requestId = 0;
+
+async function streamFromServer(opts, show, signal) {
+  const res = await fetch("/api/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: opts.messages, temperature: opts.temperature, max_tokens: opts.max_new_tokens }),
+    signal,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "The server returned an error.");
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += dec.decode(value, { stream: true });
+    show(text);
+  }
+}
+
+function streamFromBrowser(opts, show, status, signal) {
+  if (!worker) worker = new Worker("worker.js", { type: "module" });
+  if (!browserReady) status("Downloading MiniGPT to your browser. This happens once and takes a few minutes.");
+  const id = ++requestId;
+  return new Promise((resolve, reject) => {
+    let text = "";
+    const onMsg = (e) => {
+      const m = e.data;
+      if (m.id !== undefined && m.id !== id) return;   // a message about an older, stopped request
+      if (m.type === "progress") {
+        status(`Downloading MiniGPT to your browser (one time only): ${Math.round((m.fraction || 0) * 100)}%`);
+      } else if (m.type === "ready") {
+        browserReady = true;
+        status("Thinking…");
+      } else if (m.type === "token") {
+        text += m.text; show(text);
+      } else if (m.type === "done") {
+        cleanup(); resolve();
+      } else if (m.type === "error") {
+        cleanup(); reject(new Error("The model couldn't run in this browser: " + m.message + " Try a recent Chrome, Edge or Safari."));
+      }
+    };
+    const onAbort = () => {
+      worker.postMessage({ type: "interrupt", id });
+      cleanup(); resolve();            // keep what was written so far
+    };
+    const cleanup = () => { worker.removeEventListener("message", onMsg); signal.removeEventListener("abort", onAbort); };
+    worker.addEventListener("message", onMsg);
+    signal.addEventListener("abort", onAbort);
+    worker.postMessage({ type: "generate", id, ...opts });
+  });
+}
 
 // ---------------- composer ----------------
 function updateSendBtn() {
@@ -559,11 +609,25 @@ for (const [id, out, fmt] of [["temp", "tempVal", v => (+v).toFixed(1)], ["len",
   $(id).addEventListener("input", update); update();
 }
 
-fetch("/api/info").then(r => r.json()).then(info => {
+// Decide where the model runs: if python app.py answers, use it; otherwise run in the browser.
+const engineReady = fetch("/api/info").then(r => {
+  if (!r.ok) throw new Error("no server");
+  return r.json();
+}).then(info => {
+  engine = "server";
   if (info.params) MODELS.chat.size = (info.params / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
-  if (info.model) MODELS.chat.desc = `Open-source ${info.model.split("/").pop().replace("-Instruct", "")} chat model, running on this Mac.`;
-  renderPicker();
-}).catch(() => {});
+  const where = info.where || "on this computer";
+  if (info.model) MODELS.chat.desc = `Open-source ${info.model.split("/").pop().replace("-Instruct", "")} chat model, running ${where}.`;
+  $("whereSub").textContent = "Running " + where;
+}).catch(() => {
+  if (location.protocol === "file:") return;   // can't run anything from a file:// page
+  engine = "browser";
+  $("main").classList.add("browser");
+  MODELS.chat.size = "0.5B";
+  MODELS.chat.desc = "Open-source Qwen2.5-0.5B chat model, running in your browser.";
+  MODELS.chat.note = "MiniGPT runs in your browser. Your first message downloads the model (about 300 MB) once. It can get facts wrong.";
+  $("whereSub").textContent = "Running in your browser";
+}).finally(renderPicker);
 
 renderPicker(); renderThread(); renderChatList(); updateSendBtn();
 $("input").focus();
